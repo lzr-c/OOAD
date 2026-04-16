@@ -1,0 +1,8 @@
+./src/objects/OvalObject.java
+./src/objects/BasicObject.java
+./src/objects/RectObject.java
+./src/objects/Canvas.java
+./src/objects/CompositeObject.java
+./src/Toolbar.java
+./src/UMLEditor.java
+./src/Canvas.java
