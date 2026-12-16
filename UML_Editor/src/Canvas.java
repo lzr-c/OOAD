@@ -35,7 +35,7 @@ public class Canvas extends JPanel {
 
     // 縮放模式暫存狀態
     private BasicObject resizingObj = null; // 目前正在被縮放的圖形
-    private int activePortIndex = -1; // 使用者正在拖曳哪一個控制點 (0~7)
+    private PortDirection activePort = null; // 使用者正在拖曳哪一個控制點 (8 個方位之一)
 
     // 2. 初始化與建構子
 
@@ -60,10 +60,10 @@ public class Canvas extends JPanel {
                         BasicObject s = shapes.get(i);
                         // 只有「已被選取」且「不是群組」的圖形才能縮放
                         if (s.getIsSelected() && !(s instanceof GroupObject)) {
-                            int portIdx = s.getPortAt(e.getPoint()); // 嚴格判定是否點中控制點
-                            if (portIdx != -1) {
+                            PortDirection port = s.getPortAt(e.getPoint()); // 嚴格判定是否點中控制點
+                            if (port != null) {
                                 resizingObj = s;
-                                activePortIndex = portIdx;
+                                activePort = port;
                                 return; // 判定為縮放動作，提早結束
                             }
                         }
@@ -93,10 +93,10 @@ public class Canvas extends JPanel {
                         BasicObject s = shapes.get(i);
                         if (!(s instanceof GroupObject)) { // 群組不能當作連線端點
                             // 使用磁吸式判定，尋找滑鼠附近的控制點
-                            int portIdx = findNearestPortSensitive(s, e.getPoint());
-                            if (portIdx != -1) {
+                            PortDirection port = findNearestPortSensitive(s, e.getPoint());
+                            if (port != null) {
                                 lineStartObj = s;
-                                lineStartPort = portIdx;
+                                lineStartPort = port;
                                 tempLineEnd = e.getPoint();
                                 return;
                             }
@@ -139,7 +139,7 @@ public class Canvas extends JPanel {
             @Override
             public void mouseReleased(MouseEvent e) {
                 resizingObj = null; // 清除縮放狀態
-                activePortIndex = -1;
+                activePort = null;
 
                 if (selectionBox != null) {
                     // 【框選結算】：判定哪些圖形被包覆在框選範圍內
@@ -156,8 +156,8 @@ public class Canvas extends JPanel {
                         BasicObject s = shapes.get(i);
                         // 防呆：不能連給自己，且不能連給群組
                         if (s != null && s != lineStartObj && !(s instanceof GroupObject)) {
-                            int endPort = findNearestPortSensitive(s, e.getPoint()); // 磁吸判定
-                            if (endPort != -1) {
+                            PortDirection endPort = findNearestPortSensitive(s, e.getPoint()); // 磁吸判定
+                            if (endPort != null) {
                                 // 產生一條真正的連線並加入記憶體
                                 if (currentMode.equals("Association")) {
                                     lines.add(new AssociationLine(lineStartObj, lineStartPort, s, endPort));
@@ -184,7 +184,7 @@ public class Canvas extends JPanel {
     // 4. 輔助運算與判定邏輯
 
     // 磁吸式連接點尋找：放寬滑鼠點擊範圍，找尋最近的 Port
-    private int findNearestPortSensitive(BasicObject obj, Point p) {
+    private PortDirection findNearestPortSensitive(BasicObject obj, Point p) {
         int margin = 20; // 感應區外推範圍
 
         // 1. 粗略判定：滑鼠是否在這個圖形的感應區附近？
@@ -194,18 +194,18 @@ public class Canvas extends JPanel {
                 p.y <= obj.getY() + obj.getHeight() + margin;
 
         if (!isNear)
-            return -1;
+            return null;
 
         // 2. 精確判定：計算距離哪個控制點最近
-        int nearestPort = -1;
+        PortDirection nearestPort = null;
         double minDistance = Double.MAX_VALUE;
 
-        for (int i = 0; i < obj.getNumPorts(); i++) {
-            Point portPt = obj.getPort(i);
+        for (PortDirection dir : obj.getSupportedPorts()) {
+            Point portPt = obj.getPort(dir);
             double dist = p.distance(portPt); // 使用 Java 內建的歐式距離計算
             if (dist < minDistance) {
                 minDistance = dist;
-                nearestPort = i;
+                nearestPort = dir;
             }
         }
         return nearestPort;
@@ -220,48 +220,48 @@ public class Canvas extends JPanel {
         int nw = resizingObj.getWidth(), nh = resizingObj.getHeight();
         int oldRight = nx + nw, oldBottom = ny + nh;
 
-        // 利用 Switch 對應不同索引的控制點行為
-        switch (activePortIndex) {
-            case 0 -> {
+        // 利用 Switch 對應不同方位的控制點行為
+        switch (activePort) {
+            case TOP -> {
                 ny = e.getY();
                 nh = oldBottom - ny;
             } // 上 (只改 y 和 height)
-            case 1 -> {
+            case BOTTOM -> {
                 nh = e.getY() - ny;
             } // 下 (只改 height)
-            case 2 -> {
+            case LEFT -> {
                 nx = e.getX();
                 nw = oldRight - nx;
             } // 左 (只改 x 和 width)
-            case 3 -> {
+            case RIGHT -> {
                 nw = e.getX() - nx;
             } // 右 (只改 width)
-            case 4 -> {
+            case TOP_LEFT -> {
                 nx = e.getX();
                 ny = e.getY();
                 nw = oldRight - nx;
                 nh = oldBottom - ny;
             } // 左上
-            case 5 -> {
+            case TOP_RIGHT -> {
                 ny = e.getY();
                 nw = e.getX() - nx;
                 nh = oldBottom - ny;
             } // 右上
-            case 6 -> {
+            case BOTTOM_LEFT -> {
                 nx = e.getX();
                 nw = oldRight - nx;
                 nh = e.getY() - ny;
             } // 左下
-            case 7 -> {
+            case BOTTOM_RIGHT -> {
                 nw = e.getX() - nx;
                 nh = e.getY() - ny;
             } // 右下
         }
 
         // 防呆保護：防止圖形被縮放到變成負數或消失 (限制最小 20x20)
-        if (nh < 20 && (activePortIndex == 0 || activePortIndex == 4 || activePortIndex == 5))
+        if (nh < 20 && (activePort == PortDirection.TOP || activePort == PortDirection.TOP_LEFT || activePort == PortDirection.TOP_RIGHT))
             ny = oldBottom - 20;
-        if (nw < 20 && (activePortIndex == 2 || activePortIndex == 4 || activePortIndex == 6))
+        if (nw < 20 && (activePort == PortDirection.LEFT || activePort == PortDirection.TOP_LEFT || activePort == PortDirection.BOTTOM_LEFT))
             nx = oldRight - 20;
 
         resizingObj.setBounds(nx, ny, nw, nh);

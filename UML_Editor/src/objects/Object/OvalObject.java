@@ -1,4 +1,4 @@
-package objects;
+package objects.Object;
 
 import java.awt.Color;
 import java.awt.Graphics;
