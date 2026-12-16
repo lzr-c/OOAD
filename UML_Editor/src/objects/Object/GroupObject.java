@@ -1,11 +1,9 @@
-package objects;
+package objects.Object;
 
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 
-import objects.Object.BasicObject;
-import objects.Object.PortDirection;
 
 public class GroupObject extends BasicObject {
     private final List<BasicObject> children;
